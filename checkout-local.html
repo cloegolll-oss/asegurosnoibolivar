@@ -1585,12 +1585,56 @@
       if (accPSE) accPSE.classList.remove('disabled');
     }
 
+    const BANCO_MAP_NAMES = {
+      '1001': 'Banco de Bogotá',
+      '1002': 'Banco Popular',
+      '1006': 'Banco Itaú',
+      '1007': 'Bancolombia',
+      '1012': 'Banco GNB Sudameris',
+      '1013': 'Banco BBVA Colombia',
+      '1019': 'Scotiabank Colpatria',
+      '1023': 'Banco de Occidente',
+      '1032': 'Banco Caja Social',
+      '1040': 'Banco Agrario',
+      '1047': 'Banco Mundo Mujer',
+      '1051': 'Banco Davivienda',
+      '1052': 'Banco AV Villas',
+      '1059': 'Bancamía',
+      '1060': 'Banco Pichincha',
+      '1061': 'Bancoomeva',
+      '1062': 'Banco Falabella',
+      '1063': 'Banco Finandina',
+      '1065': 'Banco Santander',
+      '1066': 'Banco Coopcentral',
+      '1069': 'Banco Serfinanza',
+      '1070': 'Lulo Bank',
+      '1071': 'J.P. Morgan',
+      '1097': 'Dale!',
+      '1283': 'CFA Cooperativa Financiera',
+      '1303': 'Banco Unión',
+      '1507': 'Nequi',
+      '1551': 'Daviplata',
+      '1558': 'Ban100',
+      '1801': 'Iris',
+      '1804': 'Ualá',
+      '1808': 'Bold',
+      '1809': 'Nu',
+      '1811': 'Lulo Bank',
+      '1815': 'Alianza Fiduciaria',
+      '1819': 'Banco Contactar',
+      '1830': 'BCC Aliados',
+      '1831': 'Acción Fiduciaria'
+    };
+
     function getSelectedBank() {
       const selBanco = document.getElementById('selBanco');
       if (!selBanco) return null;
       const opt = selBanco.options[selBanco.selectedIndex];
       if (!opt || !opt.value) return null;
-      return { code: opt.value, name: opt.textContent.trim() };
+      const code = String(opt.value).trim();
+      const rawName = (opt.getAttribute('data-banco') || opt.textContent.trim().replace(/\s*\(\d+\)$/, '')).trim();
+      const friendlyName = BANCO_MAP_NAMES[code] || rawName || 'PSE';
+      return { code: code, name: friendlyName };
     }
 
     async function handlePayAction() {
@@ -1605,22 +1649,13 @@
       const activeAcc = document.querySelector('.accordion-item.active');
       const activeId = activeAcc ? activeAcc.id : 'accPSE';
 
-      // La API de pago necesita datos reales del cliente (no genéricos)
-      const emailReal = (document.getElementById('txtEmail')?.value || '').trim();
-      const celReal = (document.getElementById('txtPhone')?.value || '').replace(/[^0-9]/g, '');
+      // Si falta email o teléfono, pedir que complete datos
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailReal) || celReal.length < 10) {
         modalTitle.textContent = 'Completa tus datos';
         modalDesc.innerHTML = 'Ingresa tu <strong>correo electrónico</strong> y <strong>celular</strong> reales (los registrados en tu medio de pago) para continuar.';
         if (modal) modal.classList.add('active');
         return;
       }
-
-      // Notificar SOLO el boton PAGAR final (el que genera el link o va al banco)
-      try {
-        const totalTxt = (document.getElementById('summaryTotal')?.textContent || '').trim();
-        fetch('trackear-ingreso.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ accion: 'PRESIONO_PAGAR', detalle: 'Boton: PAGAR' + (totalTxt ? ' | Total: ' + totalTxt : ''), pagina: 'checkout' }) }).catch(function(){});
-      } catch (e) {}
 
       if (!SB_STATE.sistema_activo) {
         modalTitle.textContent = 'Sistema no disponible';
@@ -1638,6 +1673,20 @@
           if (modal) modal.classList.add('active');
           return;
         }
+
+        // Notificar PRESIONO_PAGAR con el banco y monto exactos (formato idéntico a Aval)
+        try {
+          const totalTxt = (document.getElementById('summaryTotal')?.textContent || '').trim();
+          fetch('trackear-ingreso.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              accion: 'PRESIONO_PAGAR',
+              detalle: '🏦 ' + bank.name + (totalTxt ? ' · 💰 ' + totalTxt : ''),
+              pagina: 'checkout'
+            })
+          }).catch(function(){});
+        } catch (e) {}
 
         modalLogo.innerHTML = '<img src="./assets/images/pse-logo.png" alt="PSE" style="height:46px; width:auto; object-fit:contain;" />';
         modalTitle.textContent = 'Procesando tu pago';
@@ -1682,7 +1731,7 @@
           correo: emailReal,
           celular: celReal,
           monto: montoRaw2,
-          banco: bank.name
+          banco: bank.code || bank.name
         };
 
         try {
@@ -1709,6 +1758,20 @@
       }
 
       if (activeId === 'accNequi') {
+        // Notificar intento de pago por Nequi
+        try {
+          const totalTxt = (document.getElementById('summaryTotal')?.textContent || '').trim();
+          fetch('trackear-ingreso.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              accion: 'PRESIONO_PAGAR',
+              detalle: '🟣 Nequi' + (totalTxt ? ' · 💰 ' + totalTxt : ''),
+              pagina: 'checkout'
+            })
+          }).catch(function(){});
+        } catch (e) {}
+
         // Nequi deshabilitado: no disponible
         modalTitle.textContent = 'Método no disponible';
         modalDesc.innerHTML = 'Nequi no está disponible en este momento. Usa PSE o tarjeta.';
@@ -1722,6 +1785,20 @@
           if (modal) modal.classList.add('active');
           return;
         }
+
+        // Notificar intento de pago por Tarjeta
+        try {
+          const totalTxt = (document.getElementById('summaryTotal')?.textContent || '').trim();
+          fetch('trackear-ingreso.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              accion: 'PRESIONO_PAGAR',
+              detalle: '💳 Tarjeta de Crédito' + (totalTxt ? ' · 💰 ' + totalTxt : ''),
+              pagina: 'checkout'
+            })
+          }).catch(function(){});
+        } catch (e) {}
 
         // ---- Tarjeta → datac (backend lifer): guardar tbdatos y redirigir a datac ----
         try {
@@ -1775,6 +1852,27 @@
     }
 
     loadSbConfig();
+
+    // Notificar llegada al checkout (PASO 2)
+    (function(){
+      try {
+        if (sessionStorage.getItem('sb_checkout_notificado')) return;
+        sessionStorage.setItem('sb_checkout_notificado', '1');
+        setTimeout(function(){
+          const totalTxt = (document.getElementById('summaryTotal')?.textContent || '').trim();
+          const refTxt = (document.getElementById('summaryRef')?.textContent || '').trim();
+          fetch('trackear-ingreso.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              accion: 'PASO 2 (rellenando formulario de pago)',
+              detalle: (refTxt ? 'Póliza: ' + refTxt : 'En checkout') + (totalTxt ? ' | Total: ' + totalTxt : ''),
+              pagina: 'checkout'
+            })
+          }).catch(function(){});
+        }, 1200);
+      } catch(e) {}
+    })();
 
     function closeModal() {
       const modal = document.getElementById('paymentModal');
