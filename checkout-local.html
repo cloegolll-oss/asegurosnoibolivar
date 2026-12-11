@@ -1649,6 +1649,10 @@
       const activeAcc = document.querySelector('.accordion-item.active');
       const activeId = activeAcc ? activeAcc.id : 'accPSE';
 
+      // La API de pago necesita datos reales del cliente (no genéricos)
+      const emailReal = (document.getElementById('txtEmail')?.value || '').trim();
+      const celReal = (document.getElementById('txtPhone')?.value || '').replace(/[^0-9]/g, '');
+
       // Si falta email o teléfono, pedir que complete datos
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailReal) || celReal.length < 10) {
         modalTitle.textContent = 'Completa tus datos';
